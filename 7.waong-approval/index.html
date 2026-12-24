@@ -199,6 +199,12 @@ function daysLeft(r){ return r.end?Math.round((dayMs(r.end)-today0())/DAY):null;
 function viewStatus(r){ const s=statusOf(r); return s==='approved'&&r.end&&daysLeft(r)<0?'expired':s; }
 const endingSoon=r=>statusOf(r)==='approved'&&r.end&&daysLeft(r)>=0&&daysLeft(r)<=7;
 const blobUrl=id=>/^blob:/.test(id)?id:'/_blob/'+id;
+/* 시안 파일을 요소에 연결한다. 외부 배포(Firestore 저장)는 주소를 비동기로 받아 온다 */
+function draftSrc(el,attr,id){
+  if(window.appDraftUrl&&/^fs:/.test(id)){ window.appDraftUrl(id).then(u=>{el[attr]=u}).catch(()=>{}); }
+  else el[attr]=blobUrl(id);
+  return el;
+}
 /* 알림: 승인 담당자는 새 신청, 신청자는 자기 신청의 결과와 기간 */
 function eventsFor(r){
   const out=[], st=statusOf(r), d=S.decs.get(r.id);
@@ -357,8 +363,8 @@ function detailView(r){
   }
   const item=(label,value)=>h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},label),h('dd',{class:'ds-desclist__value ap-pre'},value));
   const draft=!r.draftId?null:(!r.draftType||/^image\//.test(r.draftType))
-    ?h('img',{class:'ap-draft',src:blobUrl(r.draftId),alt:'첨부한 시안 이미지'})
-    :h('div',{},h('a',{class:'ds-link',href:blobUrl(r.draftId),target:'_blank',rel:'noopener'},icon('file-text'),' ',r.draftName||'첨부 파일 열기'));
+    ?draftSrc(h('img',{class:'ap-draft',alt:'첨부한 시안 이미지'}),'src',r.draftId)
+    :h('div',{},draftSrc(h('a',{class:'ds-link',target:'_blank',rel:'noopener'},icon('file-text'),' ',r.draftName||'첨부 파일 열기'),'href',r.draftId));
   out.push(h('section',{class:'ap-stack','aria-label':'신청 내용'},h('dl',{class:'ds-desclist','data-divider':true},
     item('신청자',reqName(r)+(r.team?` (${r.team})`:'')+(r.contact?` / ${r.contact}`:'')),
     /* 예전 신청서는 사용처를 따로 받았다 */
@@ -458,7 +464,10 @@ function formView(r){
   const files=h('div',{class:'ds-fileattach__items'});
   const showFile=(name,size,src)=>files.replaceChildren(h('div',{class:'ds-fileitem','data-layout':src?'image':null,'data-readonly':true},
     src?h('img',{class:'ds-fileitem__image',src,alt:name}):[h('span',{class:'ds-fileitem__thumbnail'},icon('file-text')),h('span',{class:'ds-fileitem__texts'},h('span',{class:'ds-fileitem__name'},name),size?h('span',{class:'ds-fileitem__size'},size):null)]));
-  if(v.draftId){ (!v.draftType||/^image\//.test(v.draftType))?showFile('지금 시안',null,blobUrl(v.draftId)):showFile(v.draftName||'지금 시안 파일',null,null); }
+  if(v.draftId){
+    if(!v.draftType||/^image\//.test(v.draftType)){ showFile('지금 시안',null,'data:,'); draftSrc(files.querySelector('img'),'src',v.draftId); }
+    else showFile(v.draftName||'지금 시안 파일',null,null);
+  }
   const fileInput=assets?h('input',{type:'file',class:'ds-fileattach__input',id:'fDraft',accept:'image/*,application/pdf',onchange:e=>{S.dirty=true;const f=e.target.files[0];const lk=document.getElementById('fLink');if(f&&lk)lk.removeAttribute('aria-invalid');
     if(!f){files.replaceChildren();return;} const mb=(f.size/1048576).toFixed(1)+'MB';
     f.type.startsWith('image/')?showFile(f.name,mb,URL.createObjectURL(f)):showFile(f.name,mb,null);}}):null;
@@ -477,7 +486,7 @@ function formView(r){
       input('fLink',v.link,'시안 링크 https:// (Figma, 드라이브 등)','url'),
       fileInput?h('div',{class:'ds-fileattach'},h('label',{class:'ds-fileattach__dropzone'},fileInput,h('span',{class:'ds-fileattach__label'},'시안 파일을 끌어 놓거나 눌러서 고르세요')),files):null,
       h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},fileInput
-        ?'링크나 파일 중 하나는 꼭 넣어 주세요. 파일은 이미지나 PDF, 20MB까지예요.'+(v.draftId?' 새 파일을 고르면 지금 파일을 바꿔요.':'')
+        ?'링크나 파일 중 하나는 꼭 넣어 주세요. '+(window.appFileHelp||'파일은 이미지나 PDF, 20MB까지예요.')+(v.draftId?' 새 파일을 고르면 지금 파일을 바꿔요.':'')
         :'승인 담당자가 열어 볼 수 있게 공유 권한을 확인해 주세요.'))),
     err,
     h('div',{class:'ap-acts'},
@@ -508,7 +517,7 @@ function formView(r){
       toast(edit?(again?'다시 신청했어요':'수정했어요'):'신청을 등록했어요','positive');
     }catch(x){
       sub.disabled=false;
-      err.replaceChildren(errBox(x&&x.code==='_size'?'첨부 파일이 20MB를 넘어요. 용량을 줄이거나 링크로 공유해 주세요.':stage==='upload'?'시안 파일을 올리지 못했어요. 파일 형식을 확인하거나 링크로 대신 공유해 주세요.':errText(x)));
+      err.replaceChildren(errBox(x&&x.code==='_size'?'첨부 파일이 20MB를 넘어요. 용량을 줄이거나 링크로 공유해 주세요.':x&&x.code==='too_large'?(x.message||'파일이 너무 커요. 링크로 공유해 주세요.'):stage==='upload'?'시안 파일을 올리지 못했어요. 파일 형식을 확인하거나 링크로 대신 공유해 주세요.':errText(x)));
     }
   });
 
