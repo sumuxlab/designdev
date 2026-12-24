@@ -13,7 +13,7 @@
 | `index.html` | 페이지 전체 (화면, 서비스 CSS, 스크립트) |
 | `yds/` | yds 원본 파일. 고치지 않습니다. 버전을 올릴 때만 통째로 바꿉니다 |
 | `firebase-config.js` | Firebase 웹 앱 설정 값 (SETUP.md 2단계) |
-| `firebase/adapter.js` | Google 로그인, Firestore 저장을 페이지에 연결 |
+| `firebase/adapter.js` | Firestore 저장을 페이지에 연결 (시험 모드: 로그인 없음) |
 | `firebase/firestore.rules` | Firestore 보안 규칙 (Firebase 콘솔에 붙여 넣음) |
 | `SETUP.md` | 외부 배포 설정 순서 |
 | `dev/mock.js` | 로컬 확인용 가짜 데이터 |
@@ -47,27 +47,27 @@ node 7.waong-approval/dev/yds-check.mjs 7.waong-approval/index.html
 
 | 열린 곳 | 연결 |
 | --- | --- |
-| GitHub Pages (firebase-config.js 에 설정 있음) | Firebase: Google 로그인, Firestore |
+| GitHub Pages (firebase-config.js 에 설정 있음) | Firestore, 로그인 없음 (시험 모드) |
 | localhost, 파일 | 예시 데이터(dev/mock.js). 주소 끝에 `?firebase`를 붙이면 Firebase |
 | claude.ai 아티팩트 | claude.ai 런타임 |
 
 ## 데이터
 
-| 위치 | 내용 | 쓰는 사람 |
-| --- | --- | --- |
-| `requests/<id>` | 신청서 (부서, 프로젝트, 사용처, 매체, 형태, 기간, 목적, 시안, 신청자 id) | 참여자 이상 |
-| `decisions/<신청 id>` | 결재 (상태, 의견, 승인자, 결재 시각, 이력) | 편집자 이상 (아티팩트 권한 규칙) |
-| `data/users/<id>/inbox` | 사람마다 알림 읽음 기록 | 본인만 |
-| `profiles/<id>` | 화면에 보일 이름 | 본인만 |
-| `config/access` | 명단: approvers, allowedEmails, allowedDomains | Firebase 콘솔에서만 |
+| 위치 | 내용 |
+| --- | --- |
+| `requests/<id>` | 신청서 (신청자, 어디에 쓰는지, 기간, 시안 링크 또는 파일, 만든 브라우저 id). 예전 신청서에는 부서, 사용처, 매체, 형태, 목적이 있을 수 있음 |
+| `decisions/<신청 id>` | 결재 (승인 `approved` 또는 보완 요청 `rejected`, 의견, 결재 시각, 이력). 예전 `revise`(수정 요청)는 보완 요청으로 읽음 |
+| `data/users/<id>/inbox` | 사람(브라우저)마다 알림 읽음 기록 |
 
-권한은 `firebase/firestore.rules`가 정합니다. 명단에 있는 사람만 읽고 신청하며, 결재는 `approvers`만 합니다.
+외부 배포(GitHub Pages)는 지금 **시험 모드**입니다. 로그인이 없어서 링크를 아는 누구나 보고, 신청하고, 결재할 수 있습니다. 규칙은 `firebase/firestore.rules`이고, 저장하는 값의 모양만 확인합니다. 실제 운영 전에는 로그인이 있는 방식으로 바꿉니다.
+
+claude.ai 페이지는 claude.ai 공유 권한을 따릅니다(결재는 편집자, 신청은 참여자).
 
 ## 기능
 
-- 사용 신청 등록, 수정, 철회, 시안 링크 (외부 배포에서는 파일 첨부 없이 링크로만 받음)
-- 결재: 승인, 수정 요청, 반려 (수정 요청과 반려는 사유 필수). 승인하면 `WY-날짜-코드` 승인번호 발급
-- 수정 요청을 받으면 고쳐서 다시 신청
+- 사용 신청: 신청자, 어디에 쓰나요, 언제 쓰나요(시작일, 종료일), 시안(링크 또는 파일) 네 칸. 수정, 철회 가능. 외부 배포에서는 시안을 링크로만 받음
+- 결재: 승인 또는 보완 요청 두 가지. 보완 요청은 고칠 부분을 꼭 적음. 승인하면 `WY-날짜-코드` 승인번호 발급
+- 보완 요청을 받으면 고쳐서 다시 신청하면 승인 대기로 돌아감
 - 알림: 승인 담당자는 새 신청과 재신청, 신청자는 내 신청의 결재 결과와 사용 기간 종료(7일 전, 종료 후)를 페이지 안에서 알림으로 봅니다. 읽은 기록은 사람마다 따로 남습니다
 - 기간 만료: 종료일이 지난 승인 건은 `기간 만료`로 따로 모으고, 7일 안에 끝나는 건은 `종료 D-n`으로 표시합니다. 신청자는 이전 내용을 채운 채로 기간 연장 신청을 할 수 있습니다
 
