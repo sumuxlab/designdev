@@ -13,13 +13,14 @@ service cloud.firestore {
     function validRequest(d) {
       return d.keys().hasOnly(['requesterName', 'requesterDept', 'project', 'usageUrl', 'site', 'start', 'end', 'link',
                                'requesterId', 'createdAt', 'revisedAt', 'extendsId',
-                               'draftId', 'draftType', 'draftName',
+                               'draftId', 'draftType', 'draftName', 'drafts',
                                'team', 'contact', 'medium', 'usage', 'purpose'])
         && d.project is string && d.project.size() > 0 && d.project.size() <= 200
         && (!('requesterName' in d) || (d.requesterName is string && d.requesterName.size() <= 100))
         && (!('requesterDept' in d) || (d.requesterDept is string && d.requesterDept.size() <= 100))
         && (!('usageUrl' in d) || (d.usageUrl is string && d.usageUrl.size() <= 2000))
-        && (!('link' in d) || (d.link is string && d.link.size() <= 2000));
+        && (!('link' in d) || (d.link is string && d.link.size() <= 2000))
+        && (!('drafts' in d) || (d.drafts is list && d.drafts.size() <= 10));
     }
     function validDecision(d) {
       return d.keys().hasOnly(['status', 'note', 'reviewerId', 'decidedAt', 'log'])
@@ -46,7 +47,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['data', 'type', 'name', 'size', 'createdAt'])
         && request.resource.data.data is string && request.resource.data.data.size() <= 950000
-        && request.resource.data.type in ['image/jpeg', 'application/pdf'];
+        && request.resource.data.type in ['image/jpeg', 'image/svg+xml', 'application/pdf'];
       allow update, delete: if false;
     }
 

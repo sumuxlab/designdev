@@ -81,9 +81,10 @@
 
   /* ---------- assets: 시안 파일을 Firestore 문서에 저장 ----------
      Firebase Storage 는 유료 요금제가 필요해서, 무료 요금제에서 쓸 수 있게 파일을 문서(drafts/<id>)에 데이터로 넣는다.
-     문서 한 개는 1MB까지라서 이미지는 줄여서(긴 변 1600px부터, 품질을 낮춰 가며) 넣고, PDF는 700KB까지만 받는다. */
+     문서 한 개는 1MB까지라서 사진(JPG, PNG, GIF, WEBP)은 줄여서(긴 변 1600px부터, 품질을 낮춰 가며) JPEG로 넣고,
+     SVG와 PDF는 원본 그대로 700KB까지만 받는다. */
   var MAX_CHARS = 900000;          // 문서에 넣을 데이터 글자 수 상한 (1MB 문서 한도 아래)
-  var PDF_MAX = 700 * 1024;        // base64로 바꾸면 약 1.33배가 되어 MAX_CHARS 안에 들어가는 크기
+  var RAW_MAX = 700 * 1024;        // SVG, PDF: base64로 바꾸면 약 1.33배가 되어 MAX_CHARS 안에 들어가는 크기
   function readAsDataURL(blob) {
     return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(blob); });
   }
@@ -117,11 +118,19 @@
   var assets = {
     upload: function (blob) {
       var type = blob.type || '';
-      var make = /^image\//.test(type) && type !== 'image/svg+xml'
-        ? shrinkImage(blob)
-        : (blob.size > PDF_MAX
-            ? Promise.reject({ code: 'too_large', message: '파일이 너무 커요. 이 페이지에서는 PDF를 700KB까지 올릴 수 있어요. 더 큰 파일은 링크로 공유해 주세요.' })
-            : readAsDataURL(blob).then(function (d) { return { data: d, type: type || 'application/octet-stream' }; }));
+      var name = blob.name || '';
+      var isSvg = type === 'image/svg+xml' || /\.svg$/i.test(name);
+      var make;
+      if (isSvg || type === 'application/pdf') {
+        var t = isSvg ? 'image/svg+xml' : 'application/pdf';
+        make = blob.size > RAW_MAX
+          ? Promise.reject({ code: 'too_large', message: (name || '파일') + ' 파일이 너무 커요. 이 페이지에서는 SVG와 PDF를 700KB까지 올릴 수 있어요. 더 큰 파일은 링크로 공유해 주세요.' })
+          : readAsDataURL(new Blob([blob], { type: t })).then(function (d) { return { data: d, type: t }; });
+      } else if (/^image\/(png|jpeg|gif|webp)$/.test(type)) {
+        make = shrinkImage(blob);
+      } else {
+        make = Promise.reject({ code: 'too_large', message: (name || '파일') + ' 파일은 올릴 수 없는 형식이에요. 이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF만 올릴 수 있어요.' });
+      }
       return make.then(function (r) {
         var ref = fs.collection('drafts').doc();
         return wrap(ref.set({ data: r.data, type: r.type, name: (blob.name || '시안').slice(0, 200), size: blob.size, createdAt: Date.now() }))
@@ -140,7 +149,7 @@
     urlCache[id].catch(function () { delete urlCache[id]; });
     return urlCache[id];
   };
-  window.appFileHelp = '파일은 이미지나 PDF예요. 이미지는 자동으로 줄여서 올리고, PDF는 700KB까지예요.';
+  window.appFileHelp = '이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF를 10개까지 넣을 수 있어요. 사진은 자동으로 줄여서 올리고, SVG와 PDF는 700KB까지예요.';
 
   window.appTestMode = true;
   var api = { db: { doc: docRef, collection: function (p) { return colRef(p); } }, user: user, assets: assets };
