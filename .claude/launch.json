@@ -36,6 +36,30 @@
         "ybm-cs-center"
       ],
       "port": 5182
+    },
+    {
+      "name": "pull-cord",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5183",
+        "--directory",
+        "pull-cord"
+      ],
+      "port": 5183
+    },
+    {
+      "name": "waong-approval",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5184",
+        "--directory",
+        "waong-approval"
+      ],
+      "port": 5184
     }
   ]
 }

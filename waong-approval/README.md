@@ -21,15 +21,15 @@
 
 ## 로컬에서 보기
 
-`designdev` 폴더에서 아래를 실행하고 http://localhost:5183 을 엽니다. 예시 데이터로 동작하고, 새로 고치면 처음 상태로 돌아갑니다.
+`designdev` 폴더에서 아래를 실행하고 http://localhost:5184 을 엽니다. 예시 데이터로 동작하고, 새로 고치면 처음 상태로 돌아갑니다.
 
 ```bash
-python -m http.server 5183 --directory waong-approval
+python -m http.server 5184 --directory waong-approval
 ```
 
-- 승인 담당자 화면: http://localhost:5183/
-- 신청자 화면: http://localhost:5183/?as=requester
-- 빈 화면: http://localhost:5183/?empty
+- 승인 담당자 화면: http://localhost:5184/
+- 신청자 화면: http://localhost:5184/?as=requester
+- 빈 화면: http://localhost:5184/?empty
 
 ## 고친 뒤 점검
 
