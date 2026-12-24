@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>와옹이 사용 승인</title>
+<title>YBM 캐릭터 와옹프렌즈 사용 승인</title>
 <script>
 /* yds 다크 모드: 뷰어가 밝기를 정하지 않았으면(시스템 설정) 기기 설정을 따른다 */
 (function(){try{var d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)');if(d.dataset.theme)return;var set=function(){if(!d.hasAttribute('data-theme-user'))d.dataset.theme=m.matches?'dark':'light'};d.setAttribute('data-theme-auto','');set();m.addEventListener('change',function(){if(d.hasAttribute('data-theme-auto'))set()})}catch(e){}})();
@@ -120,7 +120,7 @@ body { margin: 0; background: var(--ds-color-bg-layer-default); color: var(--ds-
 <div class="ap-app" id="app" data-view="list">
   <header class="ap-head">
     <div class="ap-head__texts">
-      <h1 class="ap-h1">와옹이 사용 승인</h1>
+      <h1 class="ap-h1">YBM 캐릭터 와옹프렌즈 사용 승인</h1>
       <p class="ap-sub" id="summary">사용 신청을 등록하고 승인 결과와 승인번호를 확인하세요.</p>
     </div>
     <div class="ap-head__tools">
@@ -137,7 +137,7 @@ body { margin: 0; background: var(--ds-color-bg-layer-default); color: var(--ds-
       <div class="ap-tools">
         <div class="ds-input" data-variant="outline" data-size="medium">
           <i class="ds-icon ds-icon--search ds-input__icon" aria-hidden="true"></i>
-          <input class="ds-input__control" type="search" id="q" placeholder="사용 내용, 신청자로 찾기" aria-label="신청 찾기">
+          <input class="ds-input__control" type="search" id="q" placeholder="사용용도, 신청자로 찾기" aria-label="신청 찾기">
         </div>
         <label class="ds-checkbox" data-tone="neutral" id="mineWrap" hidden>
           <input type="checkbox" class="ds-checkbox__control" id="mine">
@@ -232,6 +232,7 @@ function markSeen(id){
 }
 const resubmitted=r=>{const d=S.decs.get(r.id);return d&&d.status==='rejected'&&(r.revisedAt||0)>d.decidedAt};
 const reqName=r=>(r.requesterName||'').trim()||who(r.requesterId);
+const reqLabel=r=>{const d=(r.requesterDept||r.team||'').trim();return reqName(r)+(d?` (${d})`:'');};
 const isMine=r=>me&&me.id&&r.requesterId===me.id;
 function errText(e){
   const c=e&&e.code;
@@ -273,7 +274,7 @@ function visible(){
   return S.reqs.filter(r=>{
     if(S.filter!=='all'&&viewStatus(r)!==S.filter) return false;
     if(S.mine&&!isMine(r)) return false;
-    if(q&&![r.project,r.site,r.team,r.purpose,r.requesterName].join(' ').toLowerCase().includes(q)) return false;
+    if(q&&![r.project,r.site,r.team,r.purpose,r.requesterName,r.requesterDept,r.usageUrl].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -287,7 +288,7 @@ function renderList(){
   if(S.failed){ box.append(empty('신청 목록을 불러올 수 없어요','잠시 후 페이지를 다시 열어 주세요. 계속 안 되면 페이지 관리자에게 알려 주세요.')); return; }
   if(!S.loaded){ box.append(h('div',{class:'ap-tools'},h('p',{class:'ap-sub'},'신청 목록을 불러오는 중이에요.'))); return; }
   if(!S.reqs.length){
-    box.append(empty('아직 등록된 사용 신청이 없어요','와옹이를 쓰는 시안이 생기면 첫 신청을 등록해 보세요. 승인 담당자가 이곳에서 바로 검토해요.',
+    box.append(empty('아직 등록된 사용 신청이 없어요','와옹프렌즈를 쓰는 시안이 생기면 첫 승인 요청을 보내 보세요. 승인 담당자가 이곳에서 바로 검토해요.',
       S.readOnly?null:btn('neutralWeak','첫 신청 등록',{size:'medium',onclick:openNew},'plus')));
     return;
   }
@@ -301,7 +302,7 @@ function renderList(){
     const st=viewStatus(r), dl=daysLeft(r), unread=unreadOf(r).length>0;
     const tr=h('tr',{'data-interactive':true,tabindex:'0','aria-selected':S.sel===r.id&&S.mode==='detail'?'true':null,onclick:()=>select(r.id),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(r.id)}}},
       h('td',{'data-align':'center'},h('span',{class:'ap-status'},unread?h('span',{class:'ds-statusdot','data-tone':'brand',role:'img','aria-label':'새 소식'}):null,badge(st,resubmitted(r)?'재신청':null))),
-      h('td',{},h('span',{class:'ap-cell'},h('span',{},r.project||'(제목 없음)'),h('span',{},[reqName(r),r.site].filter(Boolean).join(' / ')))),
+      h('td',{},h('span',{class:'ap-cell'},h('span',{},r.project||'(제목 없음)'),h('span',{},[reqLabel(r),r.site].filter(Boolean).join(' / ')))),
       h('td',{'data-align':'end'},h('span',{class:'ap-cell ap-date'},h('span',{class:'ap-num'},fmt(r.createdAt)),endingSoon(r)?h('span',{},h('span',{class:'ds-badge','data-tone':'warning'},dl?`종료 D-${dl}`:'오늘 종료')):null)));
     tb.append(tr);
   }
@@ -325,7 +326,7 @@ function introView(){
   return [
     h('div',{class:'ap-read__head'},h('h2',{class:'ap-h2'},'이렇게 진행돼요'),h('p',{class:'ap-sub'},'신청부터 승인번호 발급까지 이 페이지 하나로 끝나요.')),
     h('ol',{class:'ap-steps'},
-      h('li',{},h('div',{},h('b',{},'사용 신청 등록'),h('span',{class:'ap-sub'},'신청자, 쓰는 곳, 기간, 시안(링크나 파일)만 적으면 돼요.'))),
+      h('li',{},h('div',{},h('b',{},'승인 요청'),h('span',{class:'ap-sub'},'신청자, 사용용도, 시안(링크나 파일)을 적어 보내요. 사용 URL은 있으면 적어요.'))),
       h('li',{},h('div',{},h('b',{},'승인 담당자 검토'),h('span',{class:'ap-sub'},'담당자 화면의 승인 대기 목록에 바로 올라가요.'))),
       h('li',{},h('div',{},h('b',{},'승인 또는 보완 요청'),h('span',{class:'ap-sub'},'보완할 내용을 받으면 고쳐서 다시 신청하면 돼요.'))),
       h('li',{},h('div',{},h('b',{},'승인번호 발급'),h('span',{class:'ap-sub'},'승인되면 WY-로 시작하는 승인번호가 나와요. 승인 내역을 복사해 기록에 남겨 두세요.')))),
@@ -340,7 +341,7 @@ function detailView(r){
     h('div',{class:'ap-row'},badge(vs,resubmitted(r)?'재신청, 승인 대기':null)),
     h('div',{class:'ap-read__title'},h('h2',{class:'ap-h2',id:'detail-title'},r.project||'(제목 없음)'),
       h('button',{type:'button',class:'ds-btn','data-variant':'ghost','data-size':'small','data-layout':'iconOnly','aria-label':'닫기',onclick:()=>{S.sel=null;S.mode='intro';renderAll(true)}},icon('x'))),
-    h('p',{class:'ap-caption ap-num'},[reqName(r),fmt(r.createdAt)+' 신청',r.revisedAt?fmt(r.revisedAt)+' 수정':null].filter(Boolean).join(' / '))));
+    h('p',{class:'ap-caption ap-num'},[reqLabel(r),fmt(r.createdAt)+' 신청',r.revisedAt?fmt(r.revisedAt)+' 수정':null].filter(Boolean).join(' / '))));
 
   if(d&&st==='approved'){
     out.push(h('article',{class:'ds-card'},h('div',{class:'ds-card__content ap-approved'},
@@ -366,13 +367,15 @@ function detailView(r){
     ?draftSrc(h('img',{class:'ap-draft',alt:'첨부한 시안 이미지'}),'src',r.draftId)
     :h('div',{},draftSrc(h('a',{class:'ds-link',target:'_blank',rel:'noopener'},icon('file-text'),' ',r.draftName||'첨부 파일 열기'),'href',r.draftId));
   out.push(h('section',{class:'ap-stack','aria-label':'신청 내용'},h('dl',{class:'ds-desclist','data-divider':true},
-    item('신청자',reqName(r)+(r.team?` (${r.team})`:'')+(r.contact?` / ${r.contact}`:'')),
+    item('신청자',reqLabel(r)+(r.contact?` / ${r.contact}`:'')),
+    r.usageUrl?h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'사용 URL'),h('dd',{class:'ds-desclist__value'},h('a',{class:'ds-link',href:r.usageUrl,target:'_blank',rel:'noopener'},r.usageUrl))):null,
     /* 예전 신청서는 사용처를 따로 받았다 */
     r.site?item('사용처',r.site):null,
     /* 예전 신청서에만 있는 칸은 값이 있을 때만 보여 준다 */
     r.medium?item('사용 매체',clean(r.medium)):null,
     r.usage?item('사용 형태',clean(r.usage)):null,
-    h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'사용 기간'),h('dd',{class:'ds-desclist__value ap-num'},period(r)+(st==='approved'&&dl!=null&&dl>=0?` (${dl}일 남음)`:''))),
+    /* 예전 신청서에만 사용 기간이 있다 */
+    !r.start?null:h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'사용 기간'),h('dd',{class:'ds-desclist__value ap-num'},period(r)+(st==='approved'&&dl!=null&&dl>=0?` (${dl}일 남음)`:''))),
     r.purpose?item('사용 목적',r.purpose):null,
     (r.link||draft)?h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'시안'),h('dd',{class:'ds-desclist__value'},
       r.link?h('div',{},h('a',{class:'ds-link',href:r.link,target:'_blank',rel:'noopener'},r.link)):null,draft)):null)));
@@ -435,9 +438,9 @@ function approvePanel(r,d){
 
 function summaryText(r){
   const st=statusOf(r), d=S.decs.get(r.id);
-  const L=['[와옹이 사용 '+(st==='approved'?'승인 내역':'신청')+']'];
+  const L=['[와옹프렌즈 사용 '+(st==='approved'?'승인 내역':'신청')+']'];
   if(st==='approved') L.push('승인번호: '+approvalNo(r,d));
-  L.push('상태: '+LABEL[st],'사용 내용: '+(r.project||'-'),'신청자: '+reqName(r)+(r.team?' ('+r.team+')':''),
+  L.push('상태: '+LABEL[st],'사용용도: '+(r.project||'-'),'신청자: '+reqLabel(r),...(r.usageUrl?['사용 URL: '+r.usageUrl]:[]),
     ...(r.site?['사용처: '+r.site]:[]),'사용 기간: '+period(r),'시안: '+(r.link||'-'));
   if(d&&st!=='pending'){ L.push((st==='approved'?'승인자: ':'검토자: ')+who(d.reviewerId)+' ('+fmt(d.decidedAt)+')'); if(d.note) L.push((st==='approved'?'사용 조건: ':'의견: ')+d.note); }
   return L.join('\n');
@@ -451,11 +454,12 @@ function copySummary(r,holder){
 
 function formView(r){
   const pre=!r&&S.prefill, edit=!!r, again=edit&&statusOf(r)==='rejected';
-  const v=r||(pre?{requesterName:pre.requesterName,project:[pre.project,pre.site].filter(Boolean).join(', '),link:pre.link,draftId:pre.draftId,draftType:pre.draftType,draftName:pre.draftName,
-    start:(()=>{const t=Math.max(today0(),pre.end?dayMs(pre.end)+DAY:0);const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`})()}:{});
+  const v=r||(pre?{requesterName:pre.requesterName,requesterDept:pre.requesterDept||pre.team,project:[pre.project,pre.site].filter(Boolean).join(', '),usageUrl:pre.usageUrl,link:pre.link,draftId:pre.draftId,draftType:pre.draftType,draftName:pre.draftName}:{});
+  /* 신청자: 그룹웨어 정보(S.gw)가 있으면 그 값으로 채우고 잠근다. 없으면 직접 적는다 */
+  const gw=S.gw||null, lock=gw?{readonly:true}:{};
   const err=h('div',{});
-  const field=(id,label,control,{help}={})=>h('div',{class:'ds-field'},
-    h('div',{class:'ds-field__header'},h('label',{class:'ds-field__label',for:id},label),h('span',{class:'ds-field__required','aria-hidden':'true'})),
+  const field=(id,label,control,{help,optional}={})=>h('div',{class:'ds-field'},
+    h('div',{class:'ds-field__header'},h('label',{class:'ds-field__label',for:id},label),optional?h('span',{class:'ds-field__indicator'},'선택'):h('span',{class:'ds-field__required','aria-hidden':'true'})),
     control,
     help?h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},help)):null);
   const input=(id,val,ph,type='text',extra={})=>h('div',{class:'ds-input','data-variant':'outline','data-size':'medium'},
@@ -473,14 +477,14 @@ function formView(r){
     f.type.startsWith('image/')?showFile(f.name,mb,URL.createObjectURL(f)):showFile(f.name,mb,null);}}):null;
 
   const form=h('form',{class:'ap-form',novalidate:true},
-    field('fName','신청자',input('fName',v.requesterName||(edit?reqName(r):''),'예: 홍길동, 플랫폼디자인팀'),{help:'이름과 부서를 적어 주세요. 승인 담당자에게 이대로 보여요.'}),
-    field('fProject','어디에 쓰나요',input('fProject',edit&&v.site?[v.project,v.site].filter(Boolean).join(', '):v.project,'예: 토익 11월 시험접수 이벤트 메인 배너'),{help:'프로젝트와 쓰는 위치를 한 줄로 적어 주세요.'}),
     h('div',{class:'ds-field'},
-      h('div',{class:'ds-field__header'},h('span',{class:'ds-field__label',id:'fPeriod-l'},'언제 쓰나요'),h('span',{class:'ds-field__required','aria-hidden':'true'})),
-      h('div',{class:'ap-two',role:'group','aria-labelledby':'fPeriod-l'},
-        input('fStart',v.start,null,'date',{'aria-label':'사용 시작일'}),
-        input('fEnd',v.end,null,'date',{'aria-label':'사용 종료일'})),
-      h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},'시작일과 종료일이에요. 종료일을 비워 두면 상시 사용으로 등록돼요.'))),
+      h('div',{class:'ds-field__header'},h('span',{class:'ds-field__label',id:'fWho-l'},'신청자'),h('span',{class:'ds-field__required','aria-hidden':'true'})),
+      h('div',{class:'ap-two',role:'group','aria-labelledby':'fWho-l'},
+        input('fName',gw?gw.name:(v.requesterName||(edit?reqName(r):'')),'이름 (예: 남지연)','text',{'aria-label':'이름',...lock}),
+        input('fDept',gw?gw.dept:(v.requesterDept||v.team||''),'부서 (예: 플랫폼사업부 디자인팀)','text',{'aria-label':'부서',...lock})),
+      h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},gw?'그룹웨어 정보로 채웠어요.':'그룹웨어 연동 전까지는 이름과 부서를 직접 적어 주세요.'))),
+    field('fProject','사용용도',input('fProject',edit&&v.site?[v.project,v.site].filter(Boolean).join(', '):v.project,'예: JET 챌린지 홍보 배너'),{help:'와옹프렌즈를 어디에 어떻게 쓰는지 적어 주세요.'}),
+    field('fUrl','사용 URL',input('fUrl',v.usageUrl,'https:// 와옹프렌즈가 들어갈 페이지 주소','url'),{optional:1,help:'웹페이지에 쓰는 경우 주소를 적어 주세요.'}),
     h('div',{class:'ds-field'},
       h('div',{class:'ds-field__header'},h('label',{class:'ds-field__label',for:'fLink'},'시안'),h('span',{class:'ds-field__required','aria-hidden':'true'})),
       input('fLink',v.link,'시안 링크 https:// (Figma, 드라이브 등)','url'),
@@ -490,21 +494,21 @@ function formView(r){
         :'승인 담당자가 열어 볼 수 있게 공유 권한을 확인해 주세요.'))),
     err,
     h('div',{class:'ap-acts'},
-      h('button',{type:'submit',class:'ds-btn','data-variant':'brandSolid','data-size':'medium',id:'fSubmit'},edit?(again?'다시 신청':'수정 저장'):'신청 등록'),
+      h('button',{type:'submit',class:'ds-btn','data-variant':'brandSolid','data-size':'medium',id:'fSubmit'},edit?(again?'다시 신청':'수정 저장'):'승인 요청'),
       btn('neutralWeak','취소',{size:'medium',onclick:()=>{S.dirty=false;S.mode=(edit||pre)?'detail':'intro';if(pre)S.sel=pre.id;S.editId=null;S.prefill=null;renderAll(true)}})));
 
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     const val=id=>form.querySelector('#'+id).value.trim();
-    const data={requesterName:val('fName'),project:val('fProject'),start:val('fStart'),end:val('fEnd'),link:val('fLink')};
+    const data={requesterName:val('fName'),requesterDept:val('fDept'),project:val('fProject'),usageUrl:val('fUrl'),link:val('fLink')};
     if(edit&&r.site) data.site='';
-    const req=[['fName','requesterName','신청자'],['fProject','project','어디에 쓰는지'],['fStart','start','시작일']];
+    const req=[['fName','requesterName','신청자 이름'],['fProject','project','사용용도']];
     const f=fileInput&&fileInput.files[0];
     const miss=[];
     for(const [id,key,l] of req) if(!data[key]){ miss.push(l); form.querySelector('#'+id).setAttribute('aria-invalid','true'); }
     if(!data.link&&!f&&!v.draftId){ miss.push(fileInput?'시안 링크나 파일':'시안 링크'); form.querySelector('#fLink').setAttribute('aria-invalid','true'); }
     if(miss.length){ err.replaceChildren(errBox(miss.join(', ')+'을(를) 넣어 주세요.')); return; }
-    if(data.end&&data.end<data.start){ form.querySelector('#fEnd').setAttribute('aria-invalid','true'); err.replaceChildren(errBox('종료일이 시작일보다 빨라요. 날짜를 확인해 주세요.')); return; }
+    if(data.usageUrl&&!/^https?:\/\//i.test(data.usageUrl)){ form.querySelector('#fUrl').setAttribute('aria-invalid','true'); err.replaceChildren(errBox('사용 URL은 http:// 또는 https:// 로 시작해야 해요.')); return; }
     if(data.link&&!/^https?:\/\//i.test(data.link)){ form.querySelector('#fLink').setAttribute('aria-invalid','true'); err.replaceChildren(errBox('시안 링크는 http:// 또는 https:// 로 시작해야 해요.')); return; }
     const sub=form.querySelector('#fSubmit'); sub.disabled=true; err.replaceChildren(h('p',{class:'ap-caption'},'저장하는 중이에요.'));
     let stage='save';
@@ -514,7 +518,7 @@ function formView(r){
       if(edit){ await db.doc('requests/'+r.id).update({...data,revisedAt:Date.now()}); S.sel=r.id; }
       else{ const ref=db.collection('requests').doc(); await ref.set({...data,requesterId:(me&&me.id)||null,createdAt:Date.now(),...(pre?{extendsId:pre.id}:{})}); S.sel=ref.id; S.prefill=null; }
       S.dirty=false; S.mode='detail'; S.editId=null; renderAll(true);
-      toast(edit?(again?'다시 신청했어요':'수정했어요'):'신청을 등록했어요','positive');
+      toast(edit?(again?'다시 신청했어요':'수정했어요'):'승인 요청을 보냈어요','positive');
     }catch(x){
       sub.disabled=false;
       err.replaceChildren(errBox(x&&x.code==='_size'?'첨부 파일이 20MB를 넘어요. 용량을 줄이거나 링크로 공유해 주세요.':x&&x.code==='too_large'?(x.message||'파일이 너무 커요. 링크로 공유해 주세요.'):stage==='upload'?'시안 파일을 올리지 못했어요. 파일 형식을 확인하거나 링크로 대신 공유해 주세요.':errText(x)));
@@ -523,8 +527,8 @@ function formView(r){
 
   const dec=again&&S.decs.get(r.id);
   return [backBtn(),
-    h('div',{class:'ap-read__head'},h('h2',{class:'ap-h2'},edit?(again?'고쳐서 다시 신청':'신청 내용 수정'):(pre?'기간 연장 신청':'와옹이 사용 신청')),
-      h('p',{class:'ap-sub'},again?'보완할 내용을 반영해 다시 신청하면 승인 대기로 돌아가요.':pre?'이전 신청 내용을 채워 뒀어요. 새 사용 기간을 확인하고 등록하세요.':'네 가지만 적으면 돼요.')),
+    h('div',{class:'ap-read__head'},h('h2',{class:'ap-h2'},edit?(again?'고쳐서 다시 신청':'신청 내용 수정'):(pre?'기간 연장 신청':'승인 요청')),
+      (again||pre)?h('p',{class:'ap-sub'},again?'보완할 내용을 반영해 다시 신청하면 승인 대기로 돌아가요.':'이전 신청 내용을 채워 뒀어요. 확인하고 보내 주세요.'):null),
     dec?h('div',{class:'ds-callout','data-tone':'warning'},icon('info-solid'),h('p',{class:'ds-callout__content ap-pre'},h('strong',{class:'ds-callout__title'},'보완할 내용'),'  ',dec.note||'-')):null,
     form].filter(Boolean);
 }
@@ -576,6 +580,9 @@ renderAll(true);
     const w=await user.can('data.write'); if(w===false) S.readOnly=true;
     if(me.id) $('#mineWrap').hidden=false;
   }
+  /* 그룹웨어 연동 자리: window.appGroupwareProfile() 이 {name, dept}를 돌려주면 신청자 칸을 그 값으로 채우고 잠근다.
+     지금은 연동 전이라 없으면 직접 적는다(로그인 없이도 쓸 수 있게 유지) */
+  try{ const g=window.appGroupwareProfile?await window.appGroupwareProfile():null; if(g&&g.name) S.gw={name:String(g.name),dept:String(g.dept||'')}; }catch(_){}
   role.textContent=(canApprove?'승인 담당자':(S.readOnly?'열람 전용':'신청자'))+((me&&me.name)?` / ${me.name}`:'');
   role.dataset.tone=canApprove?'brand':'neutral';
   /* 로그인 없는 시험 모드: 누구나 신청하고 결재할 수 있다 */
