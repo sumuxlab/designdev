@@ -56,6 +56,9 @@ body { margin: 0; background: var(--ds-color-bg-layer-default); color: var(--ds-
 .ap-hero__main { display: flex; flex-direction: column; gap: var(--ds-space-x6); }
 .ap-hero__texts { display: flex; flex-direction: column; gap: var(--ds-space-x3); min-width: 0; max-width: 40rem; }
 .ap-hero__title { margin: 0; font-size: var(--ds-font-size-t10); line-height: var(--ds-line-height-t10); font-weight: var(--ds-font-weight-bold); letter-spacing: -0.03em; text-wrap: balance; }
+.ap-hero__home { color: inherit; text-decoration: none; border-radius: var(--ds-shape-sm); }
+.ap-hero__home:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.ap-hero__home:focus-visible { outline: 2px solid var(--ds-color-stroke-brand-solid); outline-offset: 4px; }
 .ap-hero__title em { font-style: normal; color: var(--ds-color-fg-brand); }
 .ap-hero__desc { margin: 0; font-size: var(--ds-font-size-t05); line-height: var(--ds-line-height-t05); color: var(--ds-color-fg-neutral-muted); }
 .ap-hero__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-x2); margin-top: var(--ds-space-x2); }
@@ -160,7 +163,7 @@ body { margin: 0; background: var(--ds-color-bg-layer-default); color: var(--ds-
     </div>
     <div class="ap-hero__main">
       <div class="ap-hero__texts">
-        <h1 class="ap-hero__title">YBM 캐릭터 <em>와옹프렌즈</em> 사용 승인</h1>
+        <h1 class="ap-hero__title"><a href="#" class="ap-hero__home" id="homeLink">YBM 캐릭터 <em>와옹프렌즈</em> 사용 승인</a></h1>
         <p class="ap-hero__desc" id="summary">사용 신청을 등록하고 승인 결과와 승인번호를 확인하세요.</p>
         <div class="ap-hero__actions">
           <button type="button" class="ds-btn" data-variant="brandSolid" data-size="large" id="newBtn"><i class="ds-icon ds-icon--plus" aria-hidden="true"></i>새 사용 신청</button>
@@ -628,7 +631,11 @@ function openNew(from){
   if(matchMedia('(max-width:1279px)').matches) window.scrollTo(0,0);
 }
 
+// 승인 담당자로 보일 이름 (계정 이름 대신 씀)
+const APPROVER_NAME='asol';
 $('#newBtn').onclick=()=>openNew();
+// 상단 제목을 누르면 처음 화면(진행 안내)으로
+$('#homeLink').onclick=e=>{ e.preventDefault(); if(S.dirty&&S.mode==='form'&&!confirmLeave()) return; S.mode='intro';S.sel=null;S.editId=null;S.dirty=false;renderAll(true);window.scrollTo(0,0); };
 $('#noticeBtn').onclick=()=>{ if(S.dirty&&S.mode==='form'&&!confirmLeave()) return; S.mode='notices';S.sel=null;S.editId=null;renderAll(true); if(matchMedia('(max-width:1279px)').matches) window.scrollTo(0,0); };
 
 function noticeView(){
@@ -663,7 +670,8 @@ renderAll(true);
   /* 그룹웨어 연동 자리: window.appGroupwareProfile() 이 {name, dept}를 돌려주면 신청자 칸을 그 값으로 채우고 잠근다.
      지금은 연동 전이라 없으면 직접 적는다(로그인 없이도 쓸 수 있게 유지) */
   try{ const g=window.appGroupwareProfile?await window.appGroupwareProfile():null; if(g&&g.name) S.gw={name:String(g.name),dept:String(g.dept||'')}; }catch(_){}
-  role.textContent=(canApprove?'승인 담당자':(S.readOnly?'열람 전용':'신청자'))+((me&&me.name)?` / ${me.name}`:'');
+  const shownName=canApprove?APPROVER_NAME:(me&&me.name);
+  role.textContent=(canApprove?'승인 담당자':(S.readOnly?'열람 전용':'신청자'))+(shownName?` / ${shownName}`:'');
   role.dataset.tone=canApprove?'brand':'neutral';
   /* 로그인 없는 시험 모드: 누구나 신청하고 결재할 수 있다 */
   if(window.appTestMode){ role.textContent='시험 모드'; role.dataset.tone='warning'; role.title='로그인 없이 누구나 신청하고 결재할 수 있어요'; }
