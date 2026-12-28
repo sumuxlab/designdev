@@ -78,7 +78,7 @@ claude.ai 페이지는 claude.ai 공유 권한을 따릅니다(결재는 편집�
 
 ```js
 // 예: 그룹웨어 연동 스크립트에서
-window.appGroupwareProfile = async () => ({ name: '남지연', dept: '플랫폼사업부 디자인팀' });
+window.appGroupwareProfile = async () => ({ name: '홍길동', dept: '플랫폼사업부 디자인팀' });
 ```
 
 ## 아직 없는 것

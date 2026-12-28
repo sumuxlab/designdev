@@ -46,11 +46,40 @@ body { margin: 0; background: var(--ds-color-bg-layer-default); color: var(--ds-
 .ap-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* 머리글 */
-.ap-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-x3) var(--ds-space-x4); padding: var(--ds-space-x6) var(--ap-gutter) 0; }
-.ap-head__texts { display: flex; flex-direction: column; gap: var(--ds-space-x1_5); min-width: 0; }
+/* 상단: 브랜드 옅은 바탕의 소개 띠. 장식은 브랜드 색을 옅게 깐 원 두 개 */
+.ap-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: var(--ds-space-x6); background: var(--ds-color-bg-brand-weak); padding: var(--ds-space-x5) var(--ap-gutter) var(--ds-space-x8); }
+.ap-hero::before, .ap-hero::after { content: ""; position: absolute; z-index: -1; border-radius: var(--ds-shape-pill); background: var(--ds-color-bg-brand-solid); pointer-events: none; }
+.ap-hero::before { width: calc(var(--ds-space-x20) * 4.5); height: calc(var(--ds-space-x20) * 4.5); right: calc(var(--ds-space-x20) * -1); top: calc(var(--ds-space-x20) * -2); opacity: 0.09; }
+.ap-hero::after { width: calc(var(--ds-space-x20) * 2.5); height: calc(var(--ds-space-x20) * 2.5); right: calc(var(--ds-space-x20) * 3); bottom: calc(var(--ds-space-x20) * -1.5); opacity: 0.06; }
+.ap-hero__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-x3); }
+.ap-hero__brand { display: inline-flex; align-items: center; gap: var(--ds-space-x1_5); font-size: var(--ds-font-size-t03); line-height: var(--ds-line-height-t03); font-weight: var(--ds-font-weight-semibold); color: var(--ds-color-fg-brand); letter-spacing: 0.02em; }
+.ap-hero__main { display: flex; flex-direction: column; gap: var(--ds-space-x6); }
+.ap-hero__texts { display: flex; flex-direction: column; gap: var(--ds-space-x3); min-width: 0; max-width: 40rem; }
+.ap-hero__title { margin: 0; font-size: var(--ds-font-size-t10); line-height: var(--ds-line-height-t10); font-weight: var(--ds-font-weight-bold); letter-spacing: -0.03em; text-wrap: balance; }
+.ap-hero__title em { font-style: normal; color: var(--ds-color-fg-brand); }
+.ap-hero__desc { margin: 0; font-size: var(--ds-font-size-t05); line-height: var(--ds-line-height-t05); color: var(--ds-color-fg-neutral-muted); }
+.ap-hero__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-x2); margin-top: var(--ds-space-x2); }
+.ap-hero__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-x2); }
+.ap-stat { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-x1); min-width: 0; padding: var(--ds-space-x3) var(--ds-space-x4); border: 0; border-radius: var(--ds-shape-lg); background: var(--ds-color-bg-layer-default); box-shadow: var(--ds-elevation-raised); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: box-shadow var(--ds-duration-fast) var(--ds-easing-standard); }
+.ap-stat:hover { box-shadow: var(--ds-elevation-overlay); }
+.ap-stat[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ds-color-stroke-brand-solid); }
+.ap-stat__icon { display: grid; place-items: center; width: var(--ds-space-x8); height: var(--ds-space-x8); border-radius: var(--ds-shape-pill); }
+.ap-stat[data-tone="informative"] .ap-stat__icon { background: var(--ds-color-bg-informative-weak); color: var(--ds-color-fg-informative); }
+.ap-stat[data-tone="warning"] .ap-stat__icon { background: var(--ds-color-bg-warning-weak); color: var(--ds-color-fg-warning); }
+.ap-stat[data-tone="positive"] .ap-stat__icon { background: var(--ds-color-bg-positive-weak); color: var(--ds-color-fg-positive); }
+.ap-stat__num { font-size: var(--ds-font-size-t09); line-height: var(--ds-line-height-t09); font-weight: var(--ds-font-weight-bold); font-variant-numeric: tabular-nums; }
+.ap-stat__label { font-size: var(--ds-font-size-t03); line-height: var(--ds-line-height-t03); color: var(--ds-color-fg-neutral-muted); white-space: nowrap; }
+@media (min-width: 768px) {
+  .ap-hero { padding-block: var(--ds-space-x6) var(--ds-space-x10); }
+  .ap-hero__title { font-size: var(--ds-font-size-t12); line-height: var(--ds-line-height-t12); }
+}
+@media (min-width: 1280px) {
+  .ap-hero__main { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+  .ap-hero__stats { flex: 0 1 30rem; }
+}
 .ap-head__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-x2); }
-.ap-head, .ap-tabs { flex: none; }
-.ap-tabs { padding-inline: var(--ap-gutter); margin-top: var(--ds-space-x6); overflow-x: auto; }
+.ap-hero, .ap-tabs { flex: none; }
+.ap-tabs { padding-inline: var(--ap-gutter); margin-top: var(--ds-space-x4); overflow-x: auto; }
 
 /* 목록과 읽기 영역: 1280 부터 나란히, 그 아래는 목록과 상세를 바꿔 보여 준다 */
 .ap-inbox { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); min-height: 0; }
@@ -121,15 +150,23 @@ body { margin: 0; background: var(--ds-color-bg-layer-default); color: var(--ds-
 </head>
 <body>
 <div class="ap-app" id="app" data-view="list">
-  <header class="ap-head">
-    <div class="ap-head__texts">
-      <h1 class="ap-h1">YBM 캐릭터 와옹프렌즈 사용 승인</h1>
-      <p class="ap-sub" id="summary">사용 신청을 등록하고 승인 결과와 승인번호를 확인하세요.</p>
+  <header class="ap-hero">
+    <div class="ap-hero__bar">
+      <span class="ap-hero__brand"><i class="ds-icon ds-icon--sparkles" aria-hidden="true"></i>YBM 브랜드 캐릭터</span>
+      <div class="ap-head__tools">
+        <span class="ds-badge" data-size="large" id="role">연결 중</span>
+        <button type="button" class="ds-btn" data-variant="ghost" data-size="small" id="noticeBtn" hidden><i class="ds-icon ds-icon--bell" aria-hidden="true"></i>알림<span class="ds-badge" data-variant="solid" data-tone="critical" id="noticeCount" hidden></span></button>
+      </div>
     </div>
-    <div class="ap-head__tools">
-      <span class="ds-badge" data-size="large" id="role">연결 중</span>
-      <button type="button" class="ds-btn" data-variant="ghost" data-size="small" id="noticeBtn" hidden><i class="ds-icon ds-icon--bell" aria-hidden="true"></i>알림<span class="ds-badge" data-variant="solid" data-tone="critical" id="noticeCount" hidden></span></button>
-      <button type="button" class="ds-btn" data-variant="neutralSolid" data-size="small" id="newBtn"><i class="ds-icon ds-icon--plus" aria-hidden="true"></i>새 사용 신청</button>
+    <div class="ap-hero__main">
+      <div class="ap-hero__texts">
+        <h1 class="ap-hero__title">YBM 캐릭터 <em>와옹프렌즈</em> 사용 승인</h1>
+        <p class="ap-hero__desc" id="summary">사용 신청을 등록하고 승인 결과와 승인번호를 확인하세요.</p>
+        <div class="ap-hero__actions">
+          <button type="button" class="ds-btn" data-variant="brandSolid" data-size="large" id="newBtn"><i class="ds-icon ds-icon--plus" aria-hidden="true"></i>새 사용 신청</button>
+        </div>
+      </div>
+      <div class="ap-hero__stats" id="heroStats" role="group" aria-label="진행 현황"></div>
     </div>
   </header>
 
@@ -262,6 +299,7 @@ async function renderAll(side){
   renderTabs(); renderList();
   if(S.wantSide||!S.dirty){ renderSide(); S.wantSide=false; }
   $('#app').dataset.view=(S.mode==='intro')?'list':'read';
+  $('#newBtn').dataset.variant=S.mode==='intro'?'brandSolid':'neutralSolid';
 }
 
 function renderTabs(){
@@ -270,6 +308,10 @@ function renderTabs(){
   const tabs=[['all','전체',S.reqs.length],...ORDER.map(k=>[k,LABEL[k],c[k]])];
   $('#tabs').replaceChildren(...tabs.map(([k,l,n])=>h('button',{type:'button',class:'ds-tabs__trigger',role:'tab','aria-selected':S.filter===k?'true':'false',onclick:()=>{S.filter=k;renderAll()}},
     l,S.loaded&&n?h('span',{class:'ds-badge','data-tone':'neutral'},n):null)));
+  const hs=$('#heroStats');
+  if(hs) hs.replaceChildren(...[['pending','승인 대기','inbox','informative'],['rejected','보완 요청','pencil','warning'],['approved','승인 완료','shield-check','positive']]
+    .map(([k,l,ic,t])=>h('button',{type:'button',class:'ap-stat','data-tone':t,'aria-pressed':S.filter===k?'true':'false','aria-label':`${l} ${S.loaded?(c[k]||0):0}건, 누르면 이 상태만 보기`,onclick:()=>{S.filter=S.filter===k?'all':k;renderAll()}},
+      h('span',{class:'ap-stat__icon'},icon(ic)),h('span',{class:'ap-stat__num'},S.loaded?(c[k]||0):'-'),h('span',{class:'ap-stat__label'},l))));
   const unread=notices().filter(n=>n.unread).length;
   const nc=$('#noticeCount'); nc.hidden=!unread; nc.textContent=unread;
   $('#noticeBtn').setAttribute('aria-label',unread?`알림, 새 소식 ${unread}건`:'알림');
@@ -510,7 +552,7 @@ function formView(r){
     h('div',{class:'ds-field'},
       h('div',{class:'ds-field__header'},h('span',{class:'ds-field__label',id:'fWho-l'},'신청자'),h('span',{class:'ds-field__required','aria-hidden':'true'})),
       h('div',{class:'ap-two',role:'group','aria-labelledby':'fWho-l'},
-        input('fName',gw?gw.name:(v.requesterName||(edit?reqName(r):'')),'이름 (예: 남지연)','text',{'aria-label':'이름',...lock}),
+        input('fName',gw?gw.name:(v.requesterName||(edit?reqName(r):'')),'이름 (예: 홍길동)','text',{'aria-label':'이름',...lock}),
         input('fDept',gw?gw.dept:(v.requesterDept||v.team||''),'부서 (예: 플랫폼사업부 디자인팀)','text',{'aria-label':'부서',...lock})),
       h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},gw?'그룹웨어 정보로 채웠어요.':'그룹웨어 연동 전까지는 이름과 부서를 직접 적어 주세요.'))),
     field('fProject','사용용도',input('fProject',edit&&v.site?[v.project,v.site].filter(Boolean).join(', '):v.project,'예: JET 챌린지 홍보 배너'),{help:'와옹프렌즈를 어디에 어떻게 쓰는지 적어 주세요.'}),
