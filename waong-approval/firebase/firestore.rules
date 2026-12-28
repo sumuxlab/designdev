@@ -23,8 +23,9 @@ service cloud.firestore {
         && (!('drafts' in d) || (d.drafts is list && d.drafts.size() <= 10));
     }
     function validDecision(d) {
-      return d.keys().hasOnly(['status', 'note', 'reviewerId', 'decidedAt', 'log'])
+      return d.keys().hasOnly(['status', 'note', 'files', 'reviewerId', 'decidedAt', 'log'])
         && d.status in ['approved', 'rejected']
+        && (!('files' in d) || (d.files is list && d.files.size() <= 10))
         && d.note is string && d.note.size() <= 2000
         && d.log is list && d.log.size() <= 30;
     }
@@ -42,13 +43,14 @@ service cloud.firestore {
       allow write: if validDecision(request.resource.data);
     }
 
-    // 시안 파일: 데이터를 문서에 넣어 둔다(1MB 문서 한도 안). 한 번 올린 파일은 고치거나 지우지 않는다
+    // 첨부 파일: 데이터를 문서에 넣어 둔다(1MB 문서 한도 안). 큰 파일은 <id>_1, <id>_2 ... 조각 문서로 나눈다.
+    // 한 번 올린 파일은 고치거나 지우지 않는다
     match /drafts/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['data', 'type', 'name', 'size', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['data', 'type', 'name', 'size', 'parts', 'part', 'createdAt'])
         && request.resource.data.data is string && request.resource.data.data.size() <= 950000
-        && request.resource.data.type in ['image/jpeg', 'image/svg+xml', 'application/pdf'];
-      allow update, delete: if false;
+        && (!('type' in request.resource.data) || (request.resource.data.type is string && request.resource.data.type.size() <= 150))
+        && (!('parts' in request.resource.data) || (request.resource.data.parts is int && request.resource.data.parts <= 15));
     }
 
     // 브라우저마다 알림 읽음 기록
