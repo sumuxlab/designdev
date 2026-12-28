@@ -79,12 +79,20 @@
     }
   };
 
-  /* ---------- assets: 시안 파일을 Firestore 문서에 저장 ----------
+  /* ---------- assets: 첨부 파일을 Firestore 문서에 저장 ----------
      Firebase Storage 는 유료 요금제가 필요해서, 무료 요금제에서 쓸 수 있게 파일을 문서(drafts/<id>)에 데이터로 넣는다.
      문서 한 개는 1MB까지라서 사진(JPG, PNG, GIF, WEBP)은 줄여서(긴 변 1600px부터, 품질을 낮춰 가며) JPEG로 넣고,
-     SVG와 PDF는 원본 그대로 700KB까지만 받는다. */
-  var MAX_CHARS = 900000;          // 문서에 넣을 데이터 글자 수 상한 (1MB 문서 한도 아래)
-  var RAW_MAX = 700 * 1024;        // SVG, PDF: base64로 바꾸면 약 1.33배가 되어 MAX_CHARS 안에 들어가는 크기
+     나머지 파일(SVG, PDF, Word, 한글, 엑셀, PPT, ZIP 등)은 원본 그대로 잘라서 여러 문서에 나눠 넣는다(10MB까지).
+     첫 조각은 drafts/<id> 에, 다음 조각은 drafts/<id>_1, drafts/<id>_2 ... 에 둔다. */
+  var MAX_CHARS = 900000;          // 문서 한 개에 넣을 데이터 글자 수 상한 (1MB 문서 한도 아래)
+  var RAW_MAX = 10 * 1024 * 1024;  // 원본 그대로 넣는 파일 한 개의 상한
+  var EXT_TYPES = {
+    pdf: 'application/pdf', svg: 'image/svg+xml', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip',
+    doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    hwp: 'application/x-hwp', hwpx: 'application/hwp+zip'
+  };
   function readAsDataURL(blob) {
     return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(blob); });
   }
@@ -117,39 +125,55 @@
   }
   var assets = {
     upload: function (blob) {
-      var type = blob.type || '';
       var name = blob.name || '';
-      var isSvg = type === 'image/svg+xml' || /\.svg$/i.test(name);
+      var ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1];
+      ext = ext ? ext.toLowerCase() : '';
+      var type = blob.type || EXT_TYPES[ext] || '';
       var make;
-      if (isSvg || type === 'application/pdf') {
-        var t = isSvg ? 'image/svg+xml' : 'application/pdf';
-        make = blob.size > RAW_MAX
-          ? Promise.reject({ code: 'too_large', message: (name || '파일') + ' 파일이 너무 커요. 이 페이지에서는 SVG와 PDF를 700KB까지 올릴 수 있어요. 더 큰 파일은 링크로 공유해 주세요.' })
-          : readAsDataURL(new Blob([blob], { type: t })).then(function (d) { return { data: d, type: t }; });
-      } else if (/^image\/(png|jpeg|gif|webp)$/.test(type)) {
+      if (/^image\/(png|jpeg|gif|webp)$/.test(type)) {
         make = shrinkImage(blob);
+      } else if (EXT_TYPES[ext] || type === 'application/pdf' || type === 'image/svg+xml') {
+        var t = EXT_TYPES[ext] || type;
+        make = blob.size > RAW_MAX
+          ? Promise.reject({ code: 'too_large', message: (name || '파일') + ' 파일이 10MB를 넘어요. 이 페이지에서는 파일 하나를 10MB까지 올릴 수 있어요. 더 큰 파일은 링크로 공유해 주세요.' })
+          : readAsDataURL(new Blob([blob], { type: t })).then(function (d) { return { data: d, type: t }; });
       } else {
-        make = Promise.reject({ code: 'too_large', message: (name || '파일') + ' 파일은 올릴 수 없는 형식이에요. 이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF만 올릴 수 있어요.' });
+        make = Promise.reject({ code: 'unsupported_type', message: (name || '파일') + ' 파일은 올릴 수 없는 형식이에요. 이미지, PDF, Word, 한글, 엑셀, PPT, ZIP 파일을 올릴 수 있어요.' });
       }
       return make.then(function (r) {
         var ref = fs.collection('drafts').doc();
-        return wrap(ref.set({ data: r.data, type: r.type, name: (blob.name || '시안').slice(0, 200), size: blob.size, createdAt: Date.now() }))
-          .then(function () { return { id: 'fs:' + ref.id, url: r.data, sizeBytes: blob.size, contentType: r.type }; });
+        var chunks = [];
+        for (var i = 0; i < r.data.length; i += MAX_CHARS) chunks.push(r.data.slice(i, i + MAX_CHARS));
+        var now = Date.now();
+        // 뒤 조각을 먼저 넣고, 마지막에 첫 문서를 넣어 다 올라간 뒤에만 파일이 보이게 한다
+        var rest = chunks.slice(1).map(function (c, k) {
+          return wrap(fs.doc('drafts/' + ref.id + '_' + (k + 1)).set({ data: c, part: k + 1, createdAt: now }));
+        });
+        return Promise.all(rest)
+          .then(function () { return wrap(ref.set({ data: chunks[0], type: r.type, name: (name || '첨부 파일').slice(0, 200), size: blob.size, parts: chunks.length, createdAt: now })); })
+          .then(function () { return { id: 'fs:' + ref.id, url: chunks.length === 1 ? r.data : '', sizeBytes: blob.size, contentType: r.type }; });
       });
     }
   };
-  /* 저장된 시안의 주소: 데이터를 받아 이 브라우저 안의 blob 주소로 바꾼다(새 탭에서 PDF도 열리게) */
+  /* 저장된 파일의 주소: 조각을 모아 이 브라우저 안의 blob 주소로 바꾼다(새 탭에서 PDF도 열리게) */
   var urlCache = {};
   window.appDraftUrl = function (id) {
     if (urlCache[id]) return urlCache[id];
-    urlCache[id] = fs.doc('drafts/' + id.replace(/^fs:/, '')).get().then(function (s) {
+    var key = id.replace(/^fs:/, '');
+    urlCache[id] = fs.doc('drafts/' + key).get().then(function (s) {
       if (!s.exists) throw new Error('missing');
-      return fetch(s.data().data).then(function (r) { return r.blob(); }).then(function (b) { return URL.createObjectURL(b); });
+      var head = s.data(), n = head.parts || 1, gets = [];
+      for (var i = 1; i < n; i++) gets.push(fs.doc('drafts/' + key + '_' + i).get());
+      return Promise.all(gets).then(function (parts) {
+        var data = head.data + parts.map(function (p) { return p.exists ? p.data().data : ''; }).join('');
+        return fetch(data).then(function (r) { return r.blob(); }).then(function (b) { return URL.createObjectURL(b); });
+      });
     });
     urlCache[id].catch(function () { delete urlCache[id]; });
     return urlCache[id];
   };
-  window.appFileHelp = '이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF를 10개까지 넣을 수 있어요. 사진은 자동으로 줄여서 올리고, SVG와 PDF는 700KB까지예요.';
+  window.appAnyDocs = true;
+  window.appFileHelp = '이미지, PDF, Word, 한글, 엑셀, PPT, ZIP 파일을 10개까지 넣을 수 있어요. 사진은 자동으로 줄여서 올리고, 나머지 파일은 하나에 10MB까지예요.';
 
   window.appTestMode = true;
   var api = { db: { doc: docRef, collection: function (p) { return colRef(p); } }, user: user, assets: assets };

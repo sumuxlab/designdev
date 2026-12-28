@@ -252,6 +252,71 @@ function draftSrc(el,attr,id){
   else el[attr]=blobUrl(id);
   return el;
 }
+/* 첨부 파일: 신청서의 시안과 결재 의견이 같이 쓴다.
+   문서 파일(Word, 한글, 엑셀, PPT, ZIP 등)은 저장소가 받을 때만(window.appAnyDocs) 고를 수 있다 */
+const DOC_EXT=/\.(docx?|hwpx?|xlsx?|pptx?|txt|csv|zip)$/i;
+const okType=f=>/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type)||f.type==='application/pdf'||/\.(svg|pdf)$/i.test(f.name)||(!!window.appAnyDocs&&DOC_EXT.test(f.name));
+const acceptList=()=>'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,application/pdf,.svg,.pdf'+(window.appAnyDocs?',.doc,.docx,.hwp,.hwpx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip':'');
+const typeText=()=>window.appAnyDocs?'이미지, PDF, Word, 한글, 엑셀, PPT, ZIP':'이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF';
+const fileHelp=()=>window.appFileHelp||'이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF를 10개까지 넣을 수 있어요. 파일 하나는 20MB, SVG는 2MB까지예요.';
+const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';
+/* 올린 파일 보여 주기: 이미지는 미리보기, 나머지는 내려받기 링크 */
+function fileList(list){
+  if(!list||!list.length) return null;
+  return h('div',{class:'ap-drafts'},...list.map(d=>isImg(d.type)
+    ?draftSrc(h('a',{class:'ap-fig',target:'_blank',rel:'noopener'},draftSrc(h('img',{class:'ap-draft',alt:d.name||'첨부한 이미지'}),'src',d.id),d.name?h('span',{class:'ap-caption'},d.name):null),'href',d.id)
+    :h('div',{},draftSrc(h('a',{class:'ds-link',target:'_blank',rel:'noopener',...(d.type==='application/pdf'?{}:{download:d.name||''})},icon('file-text'),' ',d.name||'첨부 파일 열기'),'href',d.id))));
+}
+/* 파일 고르기 상자: kept = 이미 올린 파일, added = 새로 고른 파일 */
+function attachBox(initial,{id,label,onAdd}={}){
+  const kept=(initial||[]).slice(), added=[];
+  const items=h('div',{class:'ds-fileattach__items'});
+  const item=(name,size,img,onRemove)=>{
+    const rm=h('button',{type:'button',class:'ds-fileitem__remove','aria-label':name+' 빼기',onclick:onRemove},icon('x'));
+    return img
+      ?h('div',{class:'ds-fileitem','data-layout':'image',title:name},img,rm)
+      :h('div',{class:'ds-fileitem',title:name},h('span',{class:'ds-fileitem__thumbnail'},icon('file-text')),h('span',{class:'ds-fileitem__texts'},h('span',{class:'ds-fileitem__name'},name),size?h('span',{class:'ds-fileitem__size'},size):null),rm);
+  };
+  const mkInput=extra=>h('input',{type:'file',class:'ds-fileattach__input',multiple:true,accept:acceptList(),...extra,onchange:e=>{add([...e.target.files]);e.target.value='';}});
+  const draw=()=>{
+    const n=kept.length+added.length;
+    items.replaceChildren(
+      n&&n<MAX_FILES?h('label',{class:'ds-fileattach__trigger'},mkInput({'aria-label':'파일 추가'}),icon('plus'),h('span',{class:'ds-fileattach__count'},h('b',{},n),'/'+MAX_FILES)):null,
+      ...kept.map((d,i)=>item(d.name||'올린 파일',null,isImg(d.type)?draftSrc(h('img',{class:'ds-fileitem__image',alt:d.name||'올린 파일'}),'src',d.id):null,()=>{kept.splice(i,1);S.dirty=true;draw();})),
+      ...added.map((a,i)=>item(a.f.name,fmtSize(a.f.size),a.url?h('img',{class:'ds-fileitem__image',alt:a.f.name,src:a.url}):null,()=>{added.splice(i,1);S.dirty=true;draw();})));
+  };
+  const add=list=>{
+    let skipped=0;
+    for(const f of list){
+      if(kept.length+added.length>=MAX_FILES||!okType(f)){ skipped++; continue; }
+      added.push({f,url:/^image\/(png|jpeg|gif|webp)$/.test(f.type)?URL.createObjectURL(f):null});
+    }
+    S.dirty=true; draw(); if(added.length&&onAdd) onAdd();
+    if(skipped) toast(`${skipped}개 파일은 넣지 못했어요. ${typeText()}를 ${MAX_FILES}개까지 넣을 수 있어요`);
+  };
+  const input=assets?mkInput({id}):null;
+  draw();
+  return {
+    input,
+    el:input?h('div',{class:'ds-fileattach'},h('label',{class:'ds-fileattach__dropzone'},input,h('span',{class:'ds-fileattach__label'},label)),items):null,
+    count:()=>kept.length+added.length,
+    async upload(){
+      const list=kept.map(d=>({id:d.id,type:d.type||'',name:d.name||''}));
+      for(const a of added){
+        if(a.f.size>20*1024*1024) throw {code:'_size',name:a.f.name};
+        if((a.f.type==='image/svg+xml'||/\.svg$/i.test(a.f.name))&&a.f.size>2*1024*1024) throw {code:'_svg',name:a.f.name};
+        let up; try{ up=await assets.upload(a.f); }catch(e){ throw {code:'_upload',name:a.f.name,cause:e}; }
+        list.push({id:up.id,type:up.contentType||a.f.type||'',name:a.f.name});
+      }
+      return list;
+    }
+  };
+}
+const fileErr=x=>x&&x.code==='_size'?`${x.name||'첨부 파일'} 파일이 20MB를 넘어요. 용량을 줄이거나 링크로 공유해 주세요.`
+  :x&&x.code==='_svg'?`${x.name} 파일이 2MB를 넘어요. SVG는 2MB까지 올릴 수 있어요.`
+  :x&&x.code==='_upload'?((x.cause&&x.cause.message)||`${x.name||'파일'}을(를) 올리지 못했어요. 파일 형식을 확인하거나 링크로 대신 공유해 주세요.`)
+  :null;
+
 /* 알림: 승인 담당자는 새 신청, 신청자는 자기 신청의 결과와 기간 */
 function eventsFor(r){
   const out=[], st=statusOf(r), d=S.decs.get(r.id);
@@ -402,10 +467,12 @@ function detailView(r){
         h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'승인번호'),h('dd',{class:'ds-desclist__value ap-ano'},approvalNo(r,d))),
         h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'승인자'),h('dd',{class:'ds-desclist__value'},who(d.reviewerId))),
         h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'승인일'),h('dd',{class:'ds-desclist__value ap-num'},fmt(d.decidedAt))),
-        d.note?h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'사용 조건'),h('dd',{class:'ds-desclist__value ap-pre'},d.note)):null))));
+        d.note?h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'사용 조건'),h('dd',{class:'ds-desclist__value ap-pre'},d.note)):null,
+        d.files&&d.files.length?h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'첨부 파일'),h('dd',{class:'ds-desclist__value'},fileList(d.files))):null))));
   }else if(d&&d.status==='rejected'){
     out.push(h('div',{class:'ds-callout','data-tone':resubmitted(r)?'neutral':'warning'},icon('info-solid'),
       h('p',{class:'ds-callout__content ap-pre'},h('strong',{class:'ds-callout__title'},resubmitted(r)?'이전 보완 요청':'보완할 내용'),'  ',d.note||'-','\n',h('span',{class:'ap-caption'},`${who(d.reviewerId)} / ${fmt(d.decidedAt)}`))));
+    if(d.files&&d.files.length) out.push(h('section',{class:'ap-stack','aria-label':'보완 요청 첨부 파일'},h('p',{class:'ap-caption'},'검토자가 보낸 파일'),fileList(d.files)));
   }
 
   if(vs==='expired'||endingSoon(r)){
@@ -416,9 +483,7 @@ function detailView(r){
   }
   const item=(label,value)=>h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},label),h('dd',{class:'ds-desclist__value ap-pre'},value));
   const ds=draftsOf(r);
-  const draft=!ds.length?null:h('div',{class:'ap-drafts'},...ds.map(d=>isImg(d.type)
-    ?draftSrc(h('a',{class:'ap-fig',target:'_blank',rel:'noopener'},draftSrc(h('img',{class:'ap-draft',alt:d.name||'첨부한 시안 이미지'}),'src',d.id),d.name?h('span',{class:'ap-caption'},d.name):null),'href',d.id)
-    :h('div',{},draftSrc(h('a',{class:'ds-link',target:'_blank',rel:'noopener'},icon('file-text'),' ',d.name||'첨부 파일 열기'),'href',d.id))));
+  const draft=fileList(ds);
   out.push(h('section',{class:'ap-stack','aria-label':'신청 내용'},h('dl',{class:'ds-desclist','data-divider':true},
     item('신청자',reqLabel(r)+(r.contact?` / ${r.contact}`:'')),
     r.usageUrl?h('div',{class:'ds-desclist__item'},h('dt',{class:'ds-desclist__label'},'사용 URL'),h('dd',{class:'ds-desclist__value'},h('a',{class:'ds-link',href:r.usageUrl,target:'_blank',rel:'noopener'},r.usageUrl))):null,
@@ -460,7 +525,8 @@ function detailView(r){
     out.push(h('section',{class:'ap-sec'},h('h3',{class:'ap-h3'},'결재 이력'),
       h('ul',{class:'ap-log'},...log.slice().reverse().map(l=>h('li',{},
         h('div',{class:'ap-row'},badge(l.status),h('span',{},who(l.reviewerId)),h('span',{class:'ap-caption ap-num'},fmt(l.at))),
-        l.note?h('p',{class:'ap-sub ap-pre'},l.note):null)))));
+        l.note?h('p',{class:'ap-sub ap-pre'},l.note):null,
+        fileList(l.files))))));
   }
   return out;
 }
@@ -469,13 +535,16 @@ function approvePanel(r,d){
   const pending=statusOf(r)==='pending';
   const msg=h('div',{});
   const note=h('textarea',{class:'ds-textarea','data-size':'medium',id:'decNote',rows:'3',placeholder:'보완 요청할 때는 고칠 부분을, 승인할 때는 사용 조건을 적을 수 있어요',oninput:()=>{S.dirty=true;note.removeAttribute('aria-invalid')}},pending?'':((d&&d.note)||''));
+  const datt=attachBox(pending?[]:((d&&d.files)||[]),{id:'decFiles',label:'참고 파일을 끌어 놓거나 눌러서 추가하세요'});
   const decide=async(status,b)=>{
     const text=note.value.trim();
     if(status==='rejected'&&!text){ note.setAttribute('aria-invalid','true'); msg.replaceChildren(errBox('어떤 부분을 고치면 되는지 적어 주세요. 신청자가 보고 고쳐서 다시 신청해요.')); note.focus(); return; }
     ok.disabled=no.disabled=true; msg.replaceChildren();
-    const at=Date.now(), entry={status,note:text,reviewerId:(me&&me.id)||null,at};
+    let files=[];
+    try{ files=await datt.upload(); }catch(x){ ok.disabled=no.disabled=false; msg.replaceChildren(errBox(fileErr(x)||errText(x))); return; }
+    const at=Date.now(), entry={status,note:text,...(files.length?{files}:{}),reviewerId:(me&&me.id)||null,at};
     try{
-      await db.doc('decisions/'+r.id).set({status,note:text,reviewerId:entry.reviewerId,decidedAt:at,log:[...((d&&d.log)||[]),entry].slice(-30)});
+      await db.doc('decisions/'+r.id).set({status,note:text,...(files.length?{files}:{}),reviewerId:entry.reviewerId,decidedAt:at,log:[...((d&&d.log)||[]),entry].slice(-30)});
       S.dirty=false; renderAll(true); toast(status==='approved'?'승인했어요':'보완 요청을 보냈어요',status==='approved'?'positive':undefined);
     }catch(e){ ok.disabled=no.disabled=false; msg.replaceChildren(errBox(e&&e.code==='invalid_argument'?'결재 권한이 없어요. 페이지 관리자에게 알려 주세요.':errText(e))); }
   };
@@ -486,6 +555,8 @@ function approvePanel(r,d){
     !pending&&d?h('p',{class:'ap-sub'},`지금 결정은 ${LABEL[d.status]}이에요(${fmt(d.decidedAt)}). 바꾸려면 아래에서 다시 골라 주세요.`):null,
     h('div',{class:'ds-field'},h('div',{class:'ds-field__header'},h('label',{class:'ds-field__label',for:'decNote'},'의견')),note,
       h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},'보완 요청은 고칠 부분을 꼭 적어 주세요.'))),
+    datt.el?h('div',{class:'ds-field'},h('div',{class:'ds-field__header'},h('label',{class:'ds-field__label',for:'decFiles'},'첨부 파일'),h('span',{class:'ds-field__indicator'},'선택')),datt.el,
+      h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},'수정 예시나 가이드 문서를 같이 보낼 수 있어요. '+fileHelp()))):null,
     h('div',{class:'ap-acts'},ok,no),msg);
 }
 
@@ -495,7 +566,7 @@ function summaryText(r){
   if(st==='approved') L.push('승인번호: '+approvalNo(r,d));
   L.push('상태: '+LABEL[st],'사용용도: '+(r.project||'-'),'신청자: '+reqLabel(r),...(r.usageUrl?['사용 URL: '+r.usageUrl]:[]),
     ...(r.site?['사용처: '+r.site]:[]),'사용 기간: '+period(r),'시안: '+(r.link||'-'),...(draftsOf(r).length?['첨부 파일: '+draftsOf(r).map(d=>d.name||'파일').join(', ')]:[]));
-  if(d&&st!=='pending'){ L.push((st==='approved'?'승인자: ':'검토자: ')+who(d.reviewerId)+' ('+fmt(d.decidedAt)+')'); if(d.note) L.push((st==='approved'?'사용 조건: ':'의견: ')+d.note); }
+  if(d&&st!=='pending'){ L.push((st==='approved'?'승인자: ':'검토자: ')+who(d.reviewerId)+' ('+fmt(d.decidedAt)+')'); if(d.note) L.push((st==='approved'?'사용 조건: ':'의견: ')+d.note); if(d.files&&d.files.length) L.push('결재 첨부 파일: '+d.files.map(f=>f.name||'파일').join(', ')); }
   return L.join('\n');
 }
 function copySummary(r,holder){
@@ -518,38 +589,8 @@ function formView(r){
   const input=(id,val,ph,type='text',extra={})=>h('div',{class:'ds-input','data-variant':'outline','data-size':'medium'},
     h('input',{class:'ds-input__control',type,id,value:val||'',placeholder:ph||null,...extra,oninput:e=>{S.dirty=true;e.target.removeAttribute('aria-invalid')}}));
 
-  /* 시안 파일 여러 개: kept = 이미 올린 파일, added = 새로 고른 파일 */
-  const kept=draftsOf(v).slice(), added=[];
-  const files=h('div',{class:'ds-fileattach__items'});
-  const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';
-  const ACCEPT='image/png,image/jpeg,image/gif,image/webp,image/svg+xml,application/pdf,.svg';
-  const okType=f=>/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type)||f.type==='application/pdf'||/\.svg$/i.test(f.name);
-  const fileItem=(name,size,img,onRemove)=>{
-    const rm=h('button',{type:'button',class:'ds-fileitem__remove','aria-label':name+' 빼기',onclick:onRemove},icon('x'));
-    return img
-      ?h('div',{class:'ds-fileitem','data-layout':'image',title:name},img,rm)
-      :h('div',{class:'ds-fileitem',title:name},h('span',{class:'ds-fileitem__thumbnail'},icon('file-text')),h('span',{class:'ds-fileitem__texts'},h('span',{class:'ds-fileitem__name'},name),size?h('span',{class:'ds-fileitem__size'},size):null),rm);
-  };
-  const mkInput=extra=>h('input',{type:'file',class:'ds-fileattach__input',multiple:true,accept:ACCEPT,...extra,onchange:e=>{addFiles([...e.target.files]);e.target.value='';}});
-  const drawFiles=()=>{
-    const n=kept.length+added.length;
-    files.replaceChildren(
-      n&&n<MAX_FILES?h('label',{class:'ds-fileattach__trigger'},mkInput({'aria-label':'파일 추가'}),icon('plus'),h('span',{class:'ds-fileattach__count'},h('b',{},n),'/'+MAX_FILES)):null,
-      ...kept.map((d,i)=>fileItem(d.name||'지금 시안',null,isImg(d.type)?draftSrc(h('img',{class:'ds-fileitem__image',alt:d.name||'지금 시안'}),'src',d.id):null,()=>{kept.splice(i,1);S.dirty=true;drawFiles();})),
-      ...added.map((a,i)=>fileItem(a.f.name,fmtSize(a.f.size),a.url?h('img',{class:'ds-fileitem__image',alt:a.f.name,src:a.url}):null,()=>{added.splice(i,1);S.dirty=true;drawFiles();})));
-  };
-  const addFiles=list=>{
-    let skipped=0;
-    for(const f of list){
-      if(kept.length+added.length>=MAX_FILES||!okType(f)){ skipped++; continue; }
-      added.push({f,url:/^image\//.test(f.type)?URL.createObjectURL(f):null});
-    }
-    const lk=document.getElementById('fLink'); if(added.length&&lk) lk.removeAttribute('aria-invalid');
-    S.dirty=true; drawFiles();
-    if(skipped) toast(`${skipped}개 파일은 넣지 못했어요. 이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF를 ${MAX_FILES}개까지 넣을 수 있어요`);
-  };
-  const fileInput=assets?mkInput({id:'fDraft'}):null;
-  drawFiles();
+  const att=attachBox(draftsOf(v),{id:'fDraft',label:'시안 파일을 끌어 놓거나 눌러서 추가하세요 (여러 개 가능)',onAdd:()=>{const lk=document.getElementById('fLink'); if(lk) lk.removeAttribute('aria-invalid');}});
+  const fileInput=att.input;
 
   const form=h('form',{class:'ap-form',novalidate:true},
     h('div',{class:'ds-field'},
@@ -563,9 +604,9 @@ function formView(r){
     h('div',{class:'ds-field'},
       h('div',{class:'ds-field__header'},h('label',{class:'ds-field__label',for:'fLink'},'시안'),h('span',{class:'ds-field__required','aria-hidden':'true'})),
       input('fLink',v.link,'시안 링크 https:// (Figma, 드라이브 등)','url'),
-      fileInput?h('div',{class:'ds-fileattach'},h('label',{class:'ds-fileattach__dropzone'},fileInput,h('span',{class:'ds-fileattach__label'},'시안 파일을 끌어 놓거나 눌러서 추가하세요 (여러 개 가능)')),files):null,
+      att.el,
       h('div',{class:'ds-field__footer'},h('p',{class:'ds-field__help'},fileInput
-        ?'링크나 파일 중 하나는 꼭 넣어 주세요. '+(window.appFileHelp||'이미지(JPG, PNG, GIF, WEBP, SVG)와 PDF를 10개까지 넣을 수 있어요. 파일 하나는 20MB, SVG는 2MB까지예요.')
+        ?'링크나 파일 중 하나는 꼭 넣어 주세요. '+fileHelp()
         :'승인 담당자가 열어 볼 수 있게 공유 권한을 확인해 주세요.'))),
     err,
     h('div',{class:'ap-acts'},
@@ -578,7 +619,7 @@ function formView(r){
     const data={requesterName:val('fName'),requesterDept:val('fDept'),project:val('fProject'),usageUrl:val('fUrl'),link:val('fLink')};
     if(edit&&r.site) data.site='';
     const req=[['fName','requesterName','신청자 이름'],['fProject','project','사용용도']];
-    const hasFile=kept.length+added.length>0;
+    const hasFile=att.count()>0;
     const miss=[];
     for(const [id,key,l] of req) if(!data[key]){ miss.push(l); form.querySelector('#'+id).setAttribute('aria-invalid','true'); }
     if(!data.link&&!hasFile){ miss.push(fileInput?'시안 링크나 파일':'시안 링크'); form.querySelector('#fLink').setAttribute('aria-invalid','true'); }
@@ -588,15 +629,7 @@ function formView(r){
     const sub=form.querySelector('#fSubmit'); sub.disabled=true; err.replaceChildren(h('p',{class:'ap-caption'},'저장하는 중이에요.'));
     let stage='save';
     try{
-      const list=kept.map(d=>({id:d.id,type:d.type||'',name:d.name||''}));
-      for(const a of added){
-        if(a.f.size>20*1024*1024) throw {code:'_size',name:a.f.name};
-        if((a.f.type==='image/svg+xml'||/\.svg$/i.test(a.f.name))&&a.f.size>2*1024*1024) throw {code:'_svg',name:a.f.name};
-        stage='upload'; const up=await assets.upload(a.f);
-        list.push({id:up.id,type:up.contentType||a.f.type||'',name:a.f.name});
-      }
-      stage='save';
-      data.drafts=list;
+      stage='upload'; data.drafts=await att.upload(); stage='save';
       if(edit&&r.draftId) Object.assign(data,{draftId:'',draftType:'',draftName:''});
       if(edit){ await db.doc('requests/'+r.id).update({...data,revisedAt:Date.now()}); S.sel=r.id; }
       else{ const ref=db.collection('requests').doc(); await ref.set({...data,requesterId:(me&&me.id)||null,createdAt:Date.now(),...(pre?{extendsId:pre.id}:{})}); S.sel=ref.id; S.prefill=null; }
@@ -604,7 +637,7 @@ function formView(r){
       toast(edit?(again?'다시 신청했어요':'수정했어요'):'승인 요청을 보냈어요','positive');
     }catch(x){
       sub.disabled=false;
-      err.replaceChildren(errBox(x&&x.code==='_size'?`${x.name||'첨부 파일'} 파일이 20MB를 넘어요. 용량을 줄이거나 링크로 공유해 주세요.`:x&&x.code==='_svg'?`${x.name} 파일이 2MB를 넘어요. SVG는 2MB까지 올릴 수 있어요.`:x&&x.code==='too_large'?(x.message||'파일이 너무 커요. 링크로 공유해 주세요.'):stage==='upload'?'시안 파일을 올리지 못했어요. 파일 형식을 확인하거나 링크로 대신 공유해 주세요.':errText(x)));
+      err.replaceChildren(errBox(fileErr(x)||errText(x)));
     }
   });
 
@@ -613,6 +646,7 @@ function formView(r){
     h('div',{class:'ap-read__head'},h('h2',{class:'ap-h2'},edit?(again?'고쳐서 다시 신청':'신청 내용 수정'):(pre?'기간 연장 신청':'승인 요청')),
       (again||pre)?h('p',{class:'ap-sub'},again?'보완할 내용을 반영해 다시 신청하면 승인 대기로 돌아가요.':'이전 신청 내용을 채워 뒀어요. 확인하고 보내 주세요.'):null),
     dec?h('div',{class:'ds-callout','data-tone':'warning'},icon('info-solid'),h('p',{class:'ds-callout__content ap-pre'},h('strong',{class:'ds-callout__title'},'보완할 내용'),'  ',dec.note||'-')):null,
+    dec&&dec.files&&dec.files.length?h('div',{class:'ap-stack'},h('p',{class:'ap-caption'},'검토자가 보낸 파일'),fileList(dec.files)):null,
     form].filter(Boolean);
 }
 
