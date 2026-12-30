@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": "waong-approval",
+    "ignore": ["dev/**", "**/*.md", "firebase/*.rules", "**/.*"],
+    "headers": [
+      { "source": "**/*.@(html|js)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  },
+  "firestore": {
+    "rules": "waong-approval/firebase/firestore.rules"
+  }
+}

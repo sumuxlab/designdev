@@ -1,10 +1,22 @@
-# 외부 배포 설정 (GitHub Pages + Firebase, 시험 모드)
+# 외부 배포 설정 (Firebase Hosting + Firestore, 시험 모드)
 
 외부 사람도 링크로 들어와 신청하고 승인받을 수 있게 하는 설정입니다.
 
-- 화면: GitHub Pages (`https://sumuxlab.github.io/designdev/waong-approval/`)
+- 화면: Firebase Hosting (`https://waong-approval.web.app`). main에 올리면 GitHub Actions가 화면과 Firestore 규칙을 같이 배포합니다
+- 예전 주소: GitHub Pages (`https://sumuxlab.github.io/designdev/waong-approval/`)도 그대로 열립니다
 - 저장: Firebase Firestore (`waong-approval` 프로젝트, 서울 위치, 무료 요금제 Spark)
 - 로그인: 없음 (시험 모드)
+
+## 자동 배포 준비 (처음 한 번)
+
+1. Firebase 콘솔 > 프로젝트 설정(톱니바퀴) > 서비스 계정 탭 > `새 비공개 키 생성` > 키 생성. JSON 파일이 내려받아집니다.
+2. GitHub 저장소 > Settings > Secrets and variables > Actions > `New repository secret`
+   - Name: `FIREBASE_SERVICE_ACCOUNT`
+   - Secret: 내려받은 JSON 파일을 메모장으로 열어 내용 전체를 붙여 넣기
+3. 저장소 > Actions > `Firebase 배포 (waong-approval.web.app)` > `Run workflow`로 한 번 실행합니다.
+4. 내려받은 JSON 파일은 지웁니다(이 키로 프로젝트를 고칠 수 있어서 남겨 두지 않습니다).
+
+이후로는 규칙을 콘솔에 붙여 넣지 않아도 됩니다. 배포할 때 `firebase/firestore.rules`가 같이 올라갑니다.
 
 ## 시험 모드에서 알아 둘 것
 

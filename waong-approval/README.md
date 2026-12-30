@@ -2,7 +2,8 @@
 
 회사 캐릭터 와옹이를 디자인에 쓸 때 메일로 주고받던 사용 허가를 한 페이지에서 신청하고 승인하는 도구입니다.
 
-- 외부 배포 주소: https://sumuxlab.github.io/designdev/waong-approval/ (GitHub Pages + Firebase, 설정은 SETUP.md)
+- 외부 배포 주소: https://waong-approval.web.app (Firebase Hosting, main에 올리면 자동 배포. 설정은 SETUP.md)
+- 예전 주소: https://sumuxlab.github.io/designdev/waong-approval/ (GitHub Pages, 같은 데이터를 씀)
 - 사내 시험용 주소: https://claude.ai/artifact/NrUsjSco1FYXzFi11K2s5f (claude.ai 아티팩트, 데이터는 따로)
 - 디자인 시스템: yds v1.2.0 (`yds/` 폴더에 CSS, JS, Pretendard 글꼴을 함께 넣음)
 

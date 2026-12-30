@@ -1,0 +1,35 @@
+# 와옹프렌즈 사용 승인 페이지를 https://waong-approval.web.app 에 올린다.
+# main 에 waong-approval 폴더가 바뀌어 올라오면 화면(Hosting)과 Firestore 규칙을 같이 배포한다.
+# 저장소 Settings > Secrets and variables > Actions 에 FIREBASE_SERVICE_ACCOUNT(서비스 계정 키 JSON 전체)가 있어야 한다.
+name: Firebase 배포 (waong-approval.web.app)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'waong-approval/**'
+      - 'firebase.json'
+      - '.firebaserc'
+      - '.github/workflows/firebase-deploy.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 배포
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT 비밀 값이 없어서 배포를 건너뜁니다. SETUP.md 의 안내대로 넣어 주세요."
+            exit 0
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@13 deploy --only hosting,firestore:rules --project waong-approval --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
